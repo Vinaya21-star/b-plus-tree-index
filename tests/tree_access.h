@@ -8,6 +8,23 @@
 
 // BPlusTree declares this struct as a friend, so it can reach the nodes.
 struct BPlusTreeTestAccess {
+  // These two let a test damage a tree on purpose.
+  template <typename K, typename V, std::size_t Order>
+  static auto& root(BPlusTree<K, V, Order>& tree) {
+    return *tree.root_;
+  }
+  template <typename K, typename V, std::size_t Order>
+  static std::size_t& size(BPlusTree<K, V, Order>& tree) {
+    return tree.size_;
+  }
+
+  // The rule that check() found broken, or "" if the tree is valid.
+  template <typename K, typename V, std::size_t Order>
+  static std::string problem(const BPlusTree<K, V, Order>& tree) {
+    const char* found = tree.problem();
+    return found ? found : "";
+  }
+
   // The tree as text, one string per level from the root down. Each node is
   // written as its keys in brackets: {"[3]", "[1 2] [3 4]"}.
   template <typename K, typename V, std::size_t Order>

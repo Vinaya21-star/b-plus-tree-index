@@ -48,6 +48,9 @@ class BPlusTree {
 
   std::size_t size() const { return size_; }
 
+  // Whether every rule of the tree holds. Visits every node: for tests.
+  bool check() const { return problem() == nullptr; }
+
  private:
   // Lets the tests look at the nodes. It is defined only in the tests.
   friend struct BPlusTreeTestAccess;
@@ -180,6 +183,82 @@ class BPlusTree {
   // isn't smaller. Using only `<` means K needs no other operator.
   static bool holdsKeyAt(const Node& leaf, std::size_t pos, const K& key) {
     return pos < leaf.keys.size() && !(key < leaf.keys[pos]);
+  }
+
+  struct LeafAtDepth {
+    const Node* node;
+    std::size_t depth;
+  };
+
+  // The first broken rule found, or nullptr if the tree is valid. Naming the
+  // rule lets the tests prove that each one is really being checked.
+  const char* problem() const {
+    std::vector<LeafAtDepth> leaves;
+    if (const char* found = problemBelow(*root_, 0, nullptr, nullptr, leaves)) {
+      return found;
+    }
+
+    // `leaves` was collected through the parents, so it is in key order. If the
+    // links visit exactly the same nodes, they visit every key in order.
+    // Comparing node by node also ends the walk if the links form a loop.
+    const Node* linked = leaves.front().node;
+    std::size_t count = 0;
+    for (const LeafAtDepth& leaf : leaves) {
+      if (linked != leaf.node) return "leaf links don't match the leaf order";
+      count += linked->keys.size();
+      linked = linked->next;
+    }
+    if (linked) return "last leaf has a next link";
+    if (count != size_) return "size() differs from the number of keys";
+    return nullptr;
+  }
+
+  // Checks `node` and everything below it, and appends its leaves to `leaves`.
+  // Every key must be >= *lower and < *upper; nullptr means there is no limit.
+  const char* problemBelow(const Node& node, std::size_t depth, const K* lower,
+                           const K* upper,
+                           std::vector<LeafAtDepth>& leaves) const {
+    const bool isRoot = &node == root_.get();
+
+    for (std::size_t i = 0; i + 1 < node.keys.size(); ++i) {
+      if (!(node.keys[i] < node.keys[i + 1])) return "keys out of order";
+    }
+    for (const K& key : node.keys) {
+      if (lower && key < *lower) return "key below its lower bound";
+      if (upper && !(key < *upper)) return "key not below its upper bound";
+    }
+
+    if (node.leaf) {
+      if (node.values.size() != node.keys.size() || !node.children.empty()) {
+        return "leaf must have one value per key and no children";
+      }
+      if (node.keys.size() > Order - 1) return "leaf too full";
+      if (!isRoot && node.keys.size() < (Order - 1) / 2) return "leaf too empty";
+      if (!leaves.empty() && depth != leaves.front().depth) {
+        return "leaves at different depths";
+      }
+      leaves.push_back({&node, depth});
+      return nullptr;
+    }
+
+    if (node.children.size() != node.keys.size() + 1 || !node.values.empty()) {
+      return "internal node must have one more child than keys and no values";
+    }
+    if (node.children.size() > Order) return "internal node too full";
+    // The table's M / 2 rounded up. A root may have fewer children, but with
+    // only one it would be a level that serves no purpose.
+    const std::size_t fewest = isRoot ? 2 : (Order + 1) / 2;
+    if (node.children.size() < fewest) return "internal node too empty";
+
+    for (std::size_t i = 0; i < node.children.size(); ++i) {
+      const K* childLower = i == 0 ? lower : &node.keys[i - 1];
+      const K* childUpper = i == node.keys.size() ? upper : &node.keys[i];
+      if (const char* found = problemBelow(*node.children[i], depth + 1,
+                                           childLower, childUpper, leaves)) {
+        return found;
+      }
+    }
+    return nullptr;
   }
 
   std::unique_ptr<Node> root_;

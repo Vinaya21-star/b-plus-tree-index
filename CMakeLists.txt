@@ -23,6 +23,7 @@ target_include_directories(bplus_tree INTERFACE include)
 
 enable_testing()
 add_executable(tests
+  tests/check_test.cpp
   tests/insert_find_test.cpp
   tests/split_test.cpp)
 target_link_libraries(tests PRIVATE bplus_tree GTest::gtest_main)
