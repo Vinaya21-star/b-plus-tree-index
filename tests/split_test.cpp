@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,10 +49,12 @@ TEST(Split, KeysOneToTenMatchTheDrawing) {
   insertUpTo(8);
   EXPECT_EQ(BPlusTreeTestAccess::levels(tree),
             (Levels{"[3 5 7]", "[1 2] [3 4] [5 6] [7 8]"}));
-  // Key 10 needs an internal split, which comes in the next step.
+  insertUpTo(10);
+  EXPECT_EQ(BPlusTreeTestAccess::levels(tree),
+            (Levels{"[7]", "[3 5] [9]", "[1 2] [3 4] [5 6] [7 8] [9 10]"}));
 
-  EXPECT_EQ(tree.size(), 8u);
-  for (int key = 1; key <= 8; ++key) EXPECT_EQ(tree.find(key), key * 100);
+  EXPECT_EQ(tree.size(), 10u);
+  for (int key = 1; key <= 10; ++key) EXPECT_EQ(tree.find(key), key * 100);
 }
 
 TEST(Split, AKeyEqualToASeparatorIsFoundOnTheRight) {
@@ -68,4 +71,28 @@ TEST(Split, AKeyEqualToASeparatorIsFoundOnTheRight) {
   tree.insert(29, 29);  // just below the separator, so it goes left
   EXPECT_EQ(BPlusTreeTestAccess::levels(tree),
             (Levels{"[30]", "[10 20 29] [30 40]"}));
+}
+
+// With an odd order the halves differ in size, and both must still be big
+// enough: 5 pairs become 2 + 3, and 6 children become 3 + 3.
+TEST(Split, OddOrderSplitsIntoTwoValidHalves) {
+  BPlusTree<int, int, 5> tree;
+  for (int key = 1; key <= 13; ++key) tree.insert(key, key);
+  EXPECT_EQ(BPlusTreeTestAccess::levels(tree),
+            (Levels{"[7]", "[3 5] [9 11]",
+                    "[1 2] [3 4] [5 6] [7 8] [9 10] [11 12 13]"}));
+}
+
+TEST(Split, EveryKeyIsFoundInATreeWithManyLevels) {
+  BPlusTree<int, int, 4> tree;
+  // 7919 is prime, so this visits each of 0 to 999 once, in a scattered order.
+  // Only even keys are inserted, to leave a gap next to every one of them.
+  for (int i = 0; i < 1000; ++i) tree.insert(i * 7919 % 1000 * 2, i);
+
+  EXPECT_EQ(tree.size(), 1000u);
+  for (int i = 0; i < 1000; ++i) {
+    const int key = i * 7919 % 1000 * 2;
+    EXPECT_EQ(tree.find(key), i);
+    EXPECT_EQ(tree.find(key + 1), std::nullopt);
+  }
 }

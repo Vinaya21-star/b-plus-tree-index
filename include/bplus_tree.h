@@ -109,12 +109,14 @@ class BPlusTree {
 
     const std::size_t i = childIndex(node, key);
     std::optional<Split> split = insertInto(*node.children[i], key, value);
-    if (split) {
-      node.keys.insert(node.keys.begin() + i, std::move(split->key));
-      node.children.insert(node.children.begin() + i + 1,
-                           std::move(split->right));
-    }
-    return std::nullopt;
+    if (!split) return std::nullopt;
+
+    node.keys.insert(node.keys.begin() + i, std::move(split->key));
+    node.children.insert(node.children.begin() + i + 1,
+                         std::move(split->right));
+
+    if (node.children.size() <= Order) return std::nullopt;
+    return splitInternal(node);
   }
 
   std::optional<Split> insertIntoLeaf(Node& leaf, const K& key, V& value) {
@@ -143,6 +145,20 @@ class BPlusTree {
 
     // The separator is a copy, because the pair itself must stay in a leaf.
     K separator = right->keys.front();
+    return Split{std::move(separator), std::move(right)};
+  }
+
+  // Splits an internal node with Order + 1 children and Order keys. The middle
+  // key moves up to the parent and stays in neither half: unlike in a leaf, no
+  // value belongs to it, so a copy down here would guide nothing.
+  static Split splitInternal(Node& left) {
+    std::unique_ptr<Node> right = makeInternal();
+    const std::size_t mid = left.keys.size() / 2;
+    moveTail(left.keys, mid + 1, right->keys);
+    moveTail(left.children, mid + 1, right->children);
+
+    K separator = std::move(left.keys.back());
+    left.keys.pop_back();
     return Split{std::move(separator), std::move(right)};
   }
 
