@@ -7,7 +7,9 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 option(ASAN "Address and undefined behaviour checks" OFF)
 if(ASAN)
-  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -g)
+  # -O1 because the tests check whole trees thousands of times, which takes
+  # minutes in an unoptimised build with sanitizers.
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -O1)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
