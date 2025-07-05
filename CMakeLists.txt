@@ -34,3 +34,6 @@ add_executable(tests
 target_link_libraries(tests PRIVATE bplus_tree GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(tests)
+
+add_executable(benchmark bench/benchmark.cpp)
+target_link_libraries(benchmark PRIVATE bplus_tree)
