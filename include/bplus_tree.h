@@ -46,6 +46,22 @@ class BPlusTree {
     return leaf.values[pos];
   }
 
+  // All pairs with from <= key <= to, in key order. Empty if from > to.
+  std::vector<std::pair<K, V>> range(const K& from, const K& to) const {
+    std::vector<std::pair<K, V>> result;
+    const Node* leaf = &findLeaf(from);
+    // All keys of the first leaf may be below `from`. pos is then its size, and
+    // the loop goes straight on to the next leaf.
+    std::size_t pos = lowerBound(*leaf, from);
+    for (; leaf; leaf = leaf->next, pos = 0) {
+      for (; pos < leaf->keys.size(); ++pos) {
+        if (to < leaf->keys[pos]) return result;
+        result.emplace_back(leaf->keys[pos], leaf->values[pos]);
+      }
+    }
+    return result;
+  }
+
   std::size_t size() const { return size_; }
 
   // Whether every rule of the tree holds. Visits every node: for tests.
