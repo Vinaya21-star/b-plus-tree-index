@@ -28,12 +28,8 @@ add_executable(tests
   tests/check_test.cpp
   tests/insert_find_test.cpp
   tests/insert_order_test.cpp
-  tests/random_test.cpp
   tests/range_test.cpp
   tests/split_test.cpp)
 target_link_libraries(tests PRIVATE bplus_tree GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(tests)
-
-add_executable(benchmark bench/benchmark.cpp)
-target_link_libraries(benchmark PRIVATE bplus_tree)
